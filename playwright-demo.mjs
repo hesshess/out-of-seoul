@@ -1,4 +1,19 @@
 import { chromium } from "playwright";
+import z from "zod";
+
+const tourSchema = z.object({
+  agencyId: z.string(),
+  tourName: z.string(),
+  departureDate: z.iso.date(),
+  detailUrl: z.url(),
+  remainingSeats: z.number().int().nonnegative().nullable(),
+  adultPriceKrw: z.number().int().nonnegative().nullable(),
+  pickupLocations: z.array(z.string()).nullable(),
+  busType: z.string().nullable(),
+  mainCityOrCounty: z.string().nullable(),
+  mainProvince: z.string().nullable(),
+  itinerary: z.string().nullable(),
+});
 
 const browser = await chromium.launch();
 
@@ -109,7 +124,13 @@ try {
       itinerary,
     };
 
-    console.log(tour);
+    const result = tourSchema.safeParse(tour);
+
+    if (result.success) {
+      console.log("Validation passed", result.data);
+    } else {
+      console.warn("Validationfailed", result.error.issues);
+    }
   }
 } finally {
   await browser.close();
