@@ -27,15 +27,15 @@
 	"durable_objects": {
 		"bindings": [
 			{
-				"class_name": "BrowserAgent",
-				"name": "BrowserAgent"
+				"class_name": "TravelAgent",
+				"name": "TravelAgent"
 			}
 		]
 	},
 	"migrations": [
 		{
 			"new_sqlite_classes": [
-				"BrowserAgent"
+				"TravelAgent"
 			],
 			"tag": "1"
 		}

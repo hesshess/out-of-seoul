@@ -3,7 +3,7 @@ import { useAgent } from "agents/react";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
 
 function App() {
-  const agent = useAgent({ agent: "BrowserAgent" });
+  const agent = useAgent({ agent: "TravelAgent" });
 
   const {
     messages,
@@ -124,7 +124,7 @@ function App() {
       <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
           <h1 className="shrink-0 text-sm font-semibold tracking-tight">
-            🌐 Browser Agent
+            🇰🇷 Out of Seoul
           </h1>
 
           <form onSubmit={handleSubmit} className="flex flex-1 gap-2">
