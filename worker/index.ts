@@ -1,5 +1,5 @@
 import { AIChatAgent } from "@cloudflare/ai-chat";
-import { routeAgentRequest } from "agents";
+import { callable, routeAgentRequest } from "agents";
 import { convertToModelMessages, isLoopFinished, streamText, tool } from "ai";
 import { createWorkersAI } from "workers-ai-provider";
 import puppeteer, { type Page, type Browser } from "@cloudflare/puppeteer";
@@ -32,6 +32,11 @@ export class TravelAgent extends AIChatAgent<Env, UserPreferences> {
     preferredDepartureDays: null,
     preferredBusType: null,
   };
+  @callable()
+  resetUserPreferences() {
+    this.setState({ ...this.initialState });
+    return this.state;
+  }
   async onChatMessage() {
     const workerAi = createWorkersAI({ binding: this.env.AI });
 
@@ -107,6 +112,12 @@ export class TravelAgent extends AIChatAgent<Env, UserPreferences> {
             this.setState({ ...this.state, preferredDepartureDays });
             return { preferredDepartureDays };
           },
+        }),
+        resetUserPreferences: tool({
+          description:
+            "Clear all saved travel preferences only when the user explicitly asks.",
+          inputSchema: z.object({}),
+          execute: async () => this.resetUserPreferences(),
         }),
         getUserPreferences: tool({
           description: "Read the user's saved travel preferences when asked.",

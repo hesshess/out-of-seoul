@@ -1,6 +1,7 @@
 import { useAgentChat } from "@cloudflare/ai-chat/react";
 import { useAgent } from "agents/react";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
+import { useEffect, useRef } from "react";
 
 function App() {
   const agent = useAgent({ agent: "TravelAgent" });
@@ -13,6 +14,12 @@ function App() {
     stop,
     addToolApprovalResponse,
   } = useAgentChat({ agent });
+
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ block: "end" });
+  }, [messages]);
 
   const handleSubmit = (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -147,6 +154,7 @@ function App() {
           >
             Clear
           </button>
+
           <button
             onClick={stop}
             className="shrink-0 rounded-md px-2 py-1 text-xs text-red-500 transition hover:bg-red-100 hover:text-red-900"
@@ -154,6 +162,21 @@ function App() {
             Stop
           </button>
           <span className="shrink-0 text-xs text-zinc-400">{status}</span>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await agent.call("resetUserPreferences", []);
+                window.alert("Travel preferences cleared.");
+              } catch {
+                window.alert(
+                  "Could not clear travel preferences. Please try again.",
+                );
+              }
+            }}
+          >
+            Reset preferences
+          </button>
         </div>
       </header>
 
@@ -183,6 +206,7 @@ function App() {
               </div>
             );
           })}
+          <div ref={chatEndRef} />
         </div>
       </main>
     </div>
