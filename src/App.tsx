@@ -177,6 +177,23 @@ function App() {
           >
             Reset preferences
           </button>
+          <button
+            type="button"
+            onClick={async () => {
+              if (!window.confirm("Delete all saved travel history?")) return;
+
+              try {
+                await agent.call("clearTravelHistory", []);
+                window.alert("Travel history deleted.");
+              } catch {
+                window.alert(
+                  "Could not delete travel history. Please try again.",
+                );
+              }
+            }}
+          >
+            Delete travel history
+          </button>
         </div>
       </header>
 
