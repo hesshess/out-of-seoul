@@ -7,7 +7,8 @@ import z from "zod";
 import tours from "./tours.json";
 import { type UserPreferences } from "../user-preferences";
 import { searchTourPlaces } from "./tour-api";
-import { type TravelHistory } from "../travel-history";
+import { hasVisitedPlace, type TravelHistory } from "../travel-history";
+import { scoreTourFit } from "./jev";
 
 type TravelAgentState = UserPreferences & {
   travelHistory?: TravelHistory;
@@ -55,24 +56,118 @@ export class TravelAgent extends AIChatAgent<Env, TravelAgentState> {
 
     const result = streamText({
       model: workerAi("@cf/zai-org/glm-4.7-flash"),
-      system: `You are Out of Seoul's day trip assistant. Ask for the departure date if it is missing. Use only verified tour information. Never guess prices or seat availability. Reply in the same language as the user's message.Use searchTours to find trips and getTourDetails to answer questions about a selected trip.Describe search results as tours found in the saved list. Only say a tour is available to book if live booking availability has been verified.For itinerary questions, use only the itinerary returned by getTourDetails. If the user asks for details that are missing, say they are not in the saved itinerary. When the user asks to save a travel preference, call the matching tool.Confirm the change only after the tool succeeds.When replying in Korean, call limousine '리무진 버스' and standard.  If the user gives a month and day without a year for a past visit, ask which year they mean. Wait for their answer before calling addTravelHistory. Never guess the year or reuse a year from an unrelated earlier message.`,
+      system: `You are Out of Seoul's day trip assistant. Reply in the user's language.
+
+Search
+Ask for the departure date if it is missing. Use searchTours to find trips in the saved list.
+Use the exact departure date, adult price, and group total from searchTours. Mention the weekday only if the tool returns it.
+Treat the user's budget as a spending limit. Say booking availability is unverified unless it has been checked live.
+If searchTours returns no results, say no saved trips match the requested filters. Do not quote a minimum price or claim booking availability.
+If searchTours returns PAST_DEPARTURE_DATE, say the requested departure date has already passed and ask for a new date. Do not mention booking.
+Omit maxTotalBudgetKrw unless the user has specified a budget for this search.
+Use the exact adult price per person and group total returned by searchTours.
+Display limousine as 리무진 버스, standard as 일반버스, and null as 미확인.
+Explain why the top trip was recommended in one sentence. Omit scores and stars.
+
+Trip details
+Use getTourDetails for questions about a selected trip. If the requested information is missing, say so.
+If the requested stop is in pickupLocations and the itinerary lists a time for it, report that time as the scheduled pickup time, even if the itinerary says 경유.
+If asked only for the pickup time, answer in one sentence.
+In Korean, call limousine buses 리무진 버스 and standard buses 일반버스.
+
+Preferences and travel history
+When asked to save a preference, call the matching tool. Confirm only after it succeeds.
+For a past visit with a month and day but no year, ask for the year before calling addTravelHistory. Use the year the user confirms for that visit.`,
       messages: await convertToModelMessages(this.messages),
       tools: {
         searchTours: tool({
-          description: "Find saved day trips by departure date.",
+          description:
+            "Find saved day trips by date. Use pickupLocation for the boarding stop, travelerCount for the number of adults, and maxTotalBudgetKrw for the whole group's budget in Korean won.",
           inputSchema: z.object({
             departureDate: z.iso.date(),
+            pickupLocation: z.string().trim().min(1).optional(),
+            travelerCount: z.number().int().positive().optional(),
+            maxTotalBudgetKrw: z.number().int().nonnegative().optional(),
           }),
-          execute: async ({ departureDate }) => {
-            console.log("searchTours called", departureDate);
+          execute: async ({
+            departureDate,
+            pickupLocation,
+            travelerCount,
+            maxTotalBudgetKrw,
+          }) => {
+            // 한국 시간 기준 오늘 날짜를 YYYY-MM-DD로 구해요.
+            const todayInKorea = new Intl.DateTimeFormat("sv-SE", {
+              timeZone: "Asia/Seoul",
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit",
+            }).format(new Date());
 
-            return tours
+            if (departureDate < todayInKorea) {
+              return {
+                error: "PAST_DEPARTURE_DATE",
+              };
+            }
+            const adultCount = travelerCount ?? this.state.travelerCount ?? 1;
+            const preferredBusType = this.state.preferredBusType;
+            const travelHistory = this.state.travelHistory ?? [];
+
+            const candidates = tours
               .filter((tour) => tour.departureDate === departureDate)
-              .map(({ tourName, adultPriceKrw, detailUrl }) => ({
-                tourName,
-                adultPriceKrw,
-                detailUrl,
-              }));
+              .filter(
+                (tour) =>
+                  !pickupLocation ||
+                  tour.pickupLocations?.includes(pickupLocation),
+              )
+              .map((tour) => {
+                const matchesBusPreference =
+                  preferredBusType != null && tour.busType === preferredBusType;
+
+                const includesVisitedPlace = (tour.attractionIds ?? []).some(
+                  (id) => hasVisitedPlace(travelHistory, id),
+                );
+
+                return {
+                  tourName: tour.tourName,
+                  departureDate: tour.departureDate,
+                  detailUrl: tour.detailUrl,
+                  adultPriceKrw: tour.adultPriceKrw,
+                  travelerCount: adultCount,
+                  totalPriceKrw:
+                    tour.adultPriceKrw === null
+                      ? null
+                      : tour.adultPriceKrw * adultCount,
+                  matchesBusPreference,
+                  includesVisitedPlace,
+                  score:
+                    Number(matchesBusPreference) - Number(includesVisitedPlace),
+                  busType: tour.busType ?? null,
+                };
+              })
+              .filter(({ totalPriceKrw }) => {
+                if (maxTotalBudgetKrw === undefined) return true;
+                if (totalPriceKrw === null) return false;
+                return totalPriceKrw <= maxTotalBudgetKrw;
+              });
+            try {
+              const scoredTours = await Promise.all(
+                candidates.map(async (tour) => ({
+                  ...tour,
+                  jevScore: await scoreTourFit(
+                    {
+                      matchesBusPreference: tour.matchesBusPreference,
+                      includesVisitedPlace: tour.includesVisitedPlace,
+                    },
+                    this.env.TYPESAFE_API_KEY,
+                  ),
+                })),
+              );
+
+              return scoredTours.sort((a, b) => b.jevScore - a.jevScore);
+            } catch {
+              // Jev 호출이 실패하면 기존 점수로 정렬해요.
+              return candidates.sort((a, b) => b.score - a.score);
+            }
           },
         }),
         setTravelerCount: tool({

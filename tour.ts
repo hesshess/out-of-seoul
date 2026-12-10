@@ -10,4 +10,5 @@ export type Tour = {
   mainProvince: string | null
   itinerary: string | null
   remainingSeats: number | null
+  attractionIds?: string[] | null
 }
