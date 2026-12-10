@@ -1,10 +1,43 @@
 [
   {
     "tourName": "강릉 해안선열차 당일여행",
-    "departureDate": "2026-12-08",
+    "departureDate": "2026-12-28",
     "adultPriceKrw": 38900,
     "detailUrl": "https://www.themecamp.co.kr/goods/goods_view?goodSeq=30000104&eventSeq=30063287",
     "pickupLocations": ["광화문", "잠실역"],
     "itinerary": "07:00 광화문 출발, 07:30 잠실역 경유"
-  }
+  },
+     {
+    "tourName": "테스트 A. 강릉 기념공원 리무진 여행",
+    "departureDate": "2026-12-28",
+    "adultPriceKrw": 38900,
+    "detailUrl": "https://example.com/tours/test-a",
+    "pickupLocations": ["광화문", "잠실역"],
+    "itinerary": "07:00 광화문 출발, 07:30 잠실역 경유, 강릉 3·1운동 기념공원 방문",
+    "busType": "limousine",
+    "attractionIds": ["2900682"]
+  },
+  {
+    "tourName": "테스트 B. 강릉 경포대 일반버스 여행",
+    "departureDate": "2026-12-28",
+    "adultPriceKrw": 38900,
+    "detailUrl": "https://example.com/tours/test-b",
+    "pickupLocations": ["광화문", "잠실역"],
+    "itinerary": "07:00 광화문 출발, 07:30 잠실역 경유, 강릉 경포대 방문",
+    "busType": "standard",
+    "attractionIds": ["125790"]
+  },
+  {
+  "agencyId": "themecamp",
+  "tourName": "[빵빵투어 1탄] 대전·천안 빵빵투어 당일여행",
+  "departureDate": "2026-12-19",
+  "detailUrl": "https://www.themecamp.co.kr/goods/goods_view?goodSeq=30010541&eventSeq=30071202",
+  "remainingSeats": 13,
+  "adultPriceKrw": 39000,
+  "pickupLocations": ["광화문", "양재역", "죽전 간이버스정거장"],
+  "busType": null,
+  "mainCityOrCounty": null,
+  "mainProvince": null,
+  "itinerary": "07:00 광화문 출발, 07:20 양재역 경유, 07:40 죽전 경유. 장태산휴양림, 대전중앙시장·성심당, 대전근현대사전시관, 국립세종수목원, 뚜쥬루 빵돌가마마을 방문. 20:00 서울 도착 예정."
+}
 ]

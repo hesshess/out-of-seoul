@@ -4,7 +4,7 @@ import { convertToModelMessages, isLoopFinished, streamText, tool } from "ai";
 import { createWorkersAI } from "workers-ai-provider";
 import puppeteer, { type Page, type Browser } from "@cloudflare/puppeteer";
 import z from "zod";
-import tours from "./tours.json";
+import type { Tour } from "../tour";
 import { type UserPreferences } from "../user-preferences";
 import { searchTourPlaces } from "./tour-api";
 import { hasVisitedPlace, type TravelHistory } from "../travel-history";
@@ -17,6 +17,17 @@ type TravelAgentState = UserPreferences & {
 export class TravelAgent extends AIChatAgent<Env, TravelAgentState> {
   browser?: Browser;
   page?: Page;
+
+  private async loadTours(): Promise<Tour[]> {
+    const object = await this.env.TOURS_BUCKET.get("tours-collected.json");
+
+    if (!object) {
+      throw new Error("No tours-collected.json in R2.");
+    }
+
+    return object.json<Tour[]>();
+  }
+
   async getPage() {
     if (this.page && this.browser?.connected) return this.page;
     this.browser = await puppeteer.launch(this.env.BROWSER);
@@ -68,6 +79,8 @@ Omit maxTotalBudgetKrw unless the user has specified a budget for this search.
 Use the exact adult price per person and group total returned by searchTours.
 Display limousine as 리무진 버스, standard as 일반버스, and null as 미확인.
 Explain why the top trip was recommended in one sentence. Omit scores and stars.
+For each recommended trip, include its exact detailUrl as a Markdown link. In Korean, label the link 여행사 상세 페이지.
+When searchTours returns remainingSeats and collectedAt, show the seat count as a snapshot and display the collection time in Asia/Seoul. If the seat count is missing, say it is unconfirmed. Do not claim current booking availability.
 
 Trip details
 Use getTourDetails for questions about a selected trip. If the requested information is missing, say so.
@@ -77,23 +90,31 @@ In Korean, call limousine buses 리무진 버스 and standard buses 일반버스
 
 Preferences and travel history
 When asked to save a preference, call the matching tool. Confirm only after it succeeds.
-For a past visit with a month and day but no year, ask for the year before calling addTravelHistory. Use the year the user confirms for that visit.`,
+For a past visit with a month and day but no year, ask for the year before calling addTravelHistory. Use the year the user confirms for that visit.
+
+Recommendation
+Explain the recommendation in one sentence using only facts returned by the tools. If the trip matches the requested pickup stop and budget, say so directly. Do not invent activities or tour themes.
+When searchTours returns results, the interface displays the tour cards.
+Reply with a short summary of the result count and matching departure dates.
+Do not repeat tour names, prices, links, or seat counts in your reply.`,
       messages: await convertToModelMessages(this.messages),
       tools: {
         searchTours: tool({
           description:
-            "Find saved day trips by date. Use pickupLocation for the boarding stop, travelerCount for the number of adults, and maxTotalBudgetKrw for the whole group's budget in Korean won.",
+            "Find saved day trips by date. Use pickupLocation for the boarding stop, travelerCount for the number of adults, and maxTotalBudgetKrw for the whole group's budget in Korean won. For a continuous date range, call searchTours once. Pass the first day as departureDate and the last day as departureDateTo.",
           inputSchema: z.object({
             departureDate: z.iso.date(),
             pickupLocation: z.string().trim().min(1).optional(),
             travelerCount: z.number().int().positive().optional(),
             maxTotalBudgetKrw: z.number().int().nonnegative().optional(),
+            departureDateTo: z.iso.date().optional(),
           }),
           execute: async ({
             departureDate,
             pickupLocation,
             travelerCount,
             maxTotalBudgetKrw,
+            departureDateTo,
           }) => {
             // 한국 시간 기준 오늘 날짜를 YYYY-MM-DD로 구해요.
             const todayInKorea = new Intl.DateTimeFormat("sv-SE", {
@@ -108,16 +129,29 @@ For a past visit with a month and day but no year, ask for the year before calli
                 error: "PAST_DEPARTURE_DATE",
               };
             }
+            // 종료일을 생략하면 출발일 하루만 검색해요.
+            const endDate = departureDateTo ?? departureDate;
+
+            if (endDate < departureDate) {
+              return { error: "INVALID_DATE_RANGE" };
+            }
             const adultCount = travelerCount ?? this.state.travelerCount ?? 1;
             const preferredBusType = this.state.preferredBusType;
             const travelHistory = this.state.travelHistory ?? [];
 
+
+            const tours = await this.loadTours();
             const candidates = tours
               .filter((tour) => tour.departureDate === departureDate)
               .filter(
                 (tour) =>
                   !pickupLocation ||
                   tour.pickupLocations?.includes(pickupLocation),
+              )
+              .filter(
+                (tour) =>
+                  tour.remainingSeats == null ||
+                  tour.remainingSeats >= adultCount,
               )
               .map((tour) => {
                 const matchesBusPreference =
@@ -142,6 +176,8 @@ For a past visit with a month and day but no year, ask for the year before calli
                   score:
                     Number(matchesBusPreference) - Number(includesVisitedPlace),
                   busType: tour.busType ?? null,
+                  collectedAt: tour.collectedAt ?? null,
+                  remainingSeats: tour.remainingSeats ?? null,
                 };
               })
               .filter(({ totalPriceKrw }) => {
@@ -239,7 +275,7 @@ For a past visit with a month and day but no year, ask for the year before calli
           }),
           execute: async ({ detailUrl }) => {
             console.log("getTourDetails called", detailUrl);
-
+            const tours = await this.loadTours();
             const tour = tours.find((tour) => tour.detailUrl === detailUrl);
             return tour ?? null;
           },

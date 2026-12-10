@@ -47,7 +47,14 @@
 		{
 			"binding": "LOADER"
 		}
-	]
+	],
+	"r2_buckets": [
+		{
+			"binding": "TOURS_BUCKET",
+			"bucket_name": "out-of-seoul-tours",
+			"remote": true
+		}
+	],
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement

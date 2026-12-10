@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import z from "zod";
+import { writeFile } from "node:fs/promises";
 
 const tourSchema = z.object({
   agencyId: z.string(),
@@ -14,22 +15,38 @@ const tourSchema = z.object({
   mainProvince: z.string().nullable(),
   itinerary: z.string().nullable(),
 });
+// 터미널에서 입력한 출발일을 확인해요.
+const requestedDate = z.iso.date().safeParse(process.argv[2]);
 
+if (!requestedDate.success) {
+  throw new Error("실행 예시: node playwright-demo.mjs 2026-12-19");
+}
+
+const searchUrl = new URL("https://www.themecamp.co.kr/search/depconf_event");
+searchUrl.searchParams.set("startDayFr", requestedDate.data);
+// 종료일을 생략하면 시작일 하루만 수집해요.
+const endDate = z.iso.date().safeParse(process.argv[3] ?? requestedDate.data);
+
+if (!endDate.success || endDate.data < requestedDate.data) {
+  throw new Error("종료일은 시작일과 같거나 그 이후여야 해요.");
+}
+
+searchUrl.searchParams.set("startDayTo", endDate.data);
 const browser = await chromium.launch();
+const collectedTours = [];
 
 try {
   const page = await browser.newPage();
-  await page.goto(
-    "https://www.themecamp.co.kr/search/depconf_event?startDayFr=2026-12-19&startDayTo=2026-12-19",
-    { waitUntil: "domcontentloaded" },
-  );
+  await page.goto(searchUrl.toString(), {
+    waitUntil: "domcontentloaded",
+  });
   console.log(await page.title());
   const table = page.locator("table").filter({ hasText: "출발일" }).first();
   const rows = table.locator("tr");
 
   const detailPage = await browser.newPage();
 
-  const tourCount = Math.min(3, (await rows.count()) - 1);
+  const tourCount = Math.min(10, (await rows.count()) - 1);
   let departureDate = "";
   for (let i = 1; i <= tourCount; i++) {
     const row = rows.nth(i);
@@ -127,6 +144,10 @@ try {
     const result = tourSchema.safeParse(tour);
 
     if (result.success) {
+      collectedTours.push({
+        ...result.data,
+        collectedAt: new Date().toISOString(),
+      });
       console.log("Validation passed", result.data);
     } else {
       console.warn("Validationfailed", result.error.issues);
@@ -134,4 +155,9 @@ try {
   }
 } finally {
   await browser.close();
+}
+if (collectedTours.length > 0) {
+  const outputFile = new URL("./worker/tours-collected.json", import.meta.url);
+  await writeFile(outputFile, JSON.stringify(collectedTours, null, 2), "utf8");
+  console.log(`상품 ${collectedTours.length}건을 저장했어요.`);
 }

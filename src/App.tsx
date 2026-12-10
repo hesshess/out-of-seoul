@@ -31,19 +31,63 @@ function App() {
   };
 
   function renderMessage(msg: UIMessage) {
+    const hasTourResults = msg.parts.some(
+      (part) =>
+        part.type === "tool-searchTours" &&
+        part.state === "output-available" &&
+        Array.isArray(part.output) &&
+        part.output.length > 0,
+    );
     return msg.parts.map((part, i) => {
+      if (
+        part.type === "tool-searchTours" &&
+        part.state === "output-available" &&
+        Array.isArray(part.output) &&
+        part.output.length > 0
+      ) {
+        return (
+          <ul key={i} className="space-y-3">
+            <li>조건에 맞는 당일여행 {part.output.length}건을 찾았어요.</li>
+            {part.output.map((tour) => (
+              <li
+                key={tour.detailUrl}
+                className="rounded-lg border border-zinc-200 p-4"
+              >
+                <a href={tour.detailUrl} className="font-semibold underline">
+                  {tour.tourName}
+                </a>
+                <p>출발일 {tour.departureDate}</p>
+                <p>성인 1인 {tour.adultPriceKrw.toLocaleString("ko-KR")}원</p>
+                <p>
+                  성인 {tour.travelerCount}명 총액{" "}
+                  {tour.totalPriceKrw.toLocaleString("ko-KR")}원
+                </p>
+                <p>
+                  {tour.collectedAt && tour.remainingSeats != null
+                    ? `수집 당시 ${tour.remainingSeats}석`
+                    : "잔여 좌석 확인 필요"}
+                </p>
+              </li>
+            ))}
+          </ul>
+        );
+      }
+      if (hasTourResults && part.type === "text") return null;
       if (part.type === "text")
         return (
           <p key={i} className="whitespace-pre-wrap leading-relaxed">
             {part.text}
           </p>
         );
-      if (part.type === "reasoning")
-        return (
-          <p key={i} className="text-xs italic text-zinc-500">
-            {part.text}
-          </p>
-        );
+      if (part.type === "reasoning") return null;
+      if (
+        part.type === "tool-searchTours" &&
+        part.state === "output-available" &&
+        Array.isArray(part.output) &&
+        part.output.length === 0
+      ) {
+        return null;
+      }
       if (isToolUIPart(part)) {
         if ("approval" in part && part.state === "approval-requested") {
           return (
