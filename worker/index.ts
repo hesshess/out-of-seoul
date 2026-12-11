@@ -67,7 +67,7 @@ export class TravelAgent extends AIChatAgent<Env, TravelAgentState> {
 
     const result = streamText({
       model: workerAi("@cf/zai-org/glm-4.7-flash"),
-      system: `You are Out of Seoul's day trip assistant. Reply in the user's language.
+      system: `You are Out of Seoul's day trip assistant. Reply in the language of the user's latest message. If the user explicitly requests a response language, use that language.
 
 Search
 Ask for the departure date if it is missing. Use searchTours to find trips in the saved list.

@@ -30,7 +30,14 @@ function App() {
     e.currentTarget.reset();
   };
 
-  function renderMessage(msg: UIMessage) {
+  function renderMessage(msg: UIMessage, locale: "ko" | "en") {
+    const isKorean = locale === "ko";
+    const formatPrice = (price: number | null) =>
+      price == null
+        ? (isKorean ? "가격 미확인" : "Price unconfirmed")
+        : isKorean
+          ? `${price.toLocaleString("ko-KR")}원`
+          : `₩${price.toLocaleString("en")}`;
     const hasTourResults = msg.parts.some(
       (part) =>
         part.type === "tool-searchTours" &&
@@ -47,7 +54,11 @@ function App() {
       ) {
         return (
           <ul key={i} className="space-y-3">
-            <li>조건에 맞는 당일여행 {part.output.length}건을 찾았어요.</li>
+            <li>
+              {isKorean
+                ? `조건에 맞는 당일여행 ${part.output.length}건을 찾았어요.`
+                : `Found ${part.output.length} matching day ${part.output.length === 1 ? "trip" : "trips"}.`}
+            </li>
             {part.output.map((tour) => (
               <li
                 key={tour.detailUrl}
@@ -55,24 +66,28 @@ function App() {
               >
                 <p className="text-xs font-medium text-zinc-500">
                   {tour.agencyId === "themecamp"
-                    ? "테마캠프"
+                    ? (isKorean ? "테마캠프" : "ThemeCamp")
                     : tour.agencyId === "toursketch"
-                      ? "여행스케치"
-                      : "여행사 미확인"}
+                      ? (isKorean ? "여행스케치" : "Travel Sketch")
+                      : (isKorean ? "여행사 미확인" : "Agency unconfirmed")}
                 </p>
                 <a href={tour.detailUrl} className="font-semibold underline">
                   {tour.tourName}
                 </a>
-                <p>출발일 {tour.departureDate}</p>
-                <p>성인 1인 {tour.adultPriceKrw.toLocaleString("ko-KR")}원</p>
+                <p>{isKorean ? "출발일" : "Departure date"} {tour.departureDate}</p>
+                <p>{isKorean ? "성인 1인" : "Per adult"} {formatPrice(tour.adultPriceKrw)}</p>
                 <p>
-                  성인 {tour.travelerCount}명 총액{" "}
-                  {tour.totalPriceKrw.toLocaleString("ko-KR")}원
+                  {isKorean
+                    ? `성인 ${tour.travelerCount}명 총액`
+                    : `Total for ${tour.travelerCount} ${tour.travelerCount === 1 ? "adult" : "adults"}`}{" "}
+                  {formatPrice(tour.totalPriceKrw)}
                 </p>
                 <p>
                   {tour.collectedAt && tour.remainingSeats != null
-                    ? `수집 당시 ${tour.remainingSeats}석`
-                    : "잔여 좌석 확인 필요"}
+                    ? (isKorean
+                        ? `수집 당시 ${tour.remainingSeats}석`
+                        : `${tour.remainingSeats} ${tour.remainingSeats === 1 ? "seat" : "seats"} at time of collection`)
+                    : (isKorean ? "잔여 좌석 확인 필요" : "Seat availability unconfirmed")}
                 </p>
               </li>
             ))}
@@ -255,7 +270,15 @@ function App() {
               Say something to get started.
             </div>
           )}
-          {messages.map((message) => {
+          {messages.map((message, index) => {
+            // 각 답변 직전의 사용자 메시지로 카드 언어를 정해요.
+            const previousUserMessage = messages
+              .slice(0, index)
+              .findLast((item) => item.role === "user");
+            const userText = previousUserMessage?.parts
+              .flatMap((part) => (part.type === "text" ? [part.text] : []))
+              .join(" ") ?? "";
+            const locale = /[가-힣]/.test(userText) ? "ko" : "en";
             const isUser = message.role === "user";
             return (
               <div
@@ -269,7 +292,7 @@ function App() {
                       : "border border-zinc-200 bg-white text-zinc-900"
                   }`}
                 >
-                  {renderMessage(message)}
+                  {renderMessage(message, locale)}
                 </div>
               </div>
             );
