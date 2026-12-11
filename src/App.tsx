@@ -53,6 +53,13 @@ function App() {
                 key={tour.detailUrl}
                 className="rounded-lg border border-zinc-200 p-4"
               >
+                <p className="text-xs font-medium text-zinc-500">
+                  {tour.agencyId === "themecamp"
+                    ? "테마캠프"
+                    : tour.agencyId === "toursketch"
+                      ? "여행스케치"
+                      : "여행사 미확인"}
+                </p>
                 <a href={tour.detailUrl} className="font-semibold underline">
                   {tour.tourName}
                 </a>

@@ -139,14 +139,17 @@ Do not repeat tour names, prices, links, or seat counts in your reply.`,
             const preferredBusType = this.state.preferredBusType;
             const travelHistory = this.state.travelHistory ?? [];
 
-
+            // 검색어에서 공백을 제거해요.
+            const pickupQuery = pickupLocation?.replace(/\s+/g, "");
             const tours = await this.loadTours();
             const candidates = tours
               .filter((tour) => tour.departureDate === departureDate)
               .filter(
                 (tour) =>
-                  !pickupLocation ||
-                  tour.pickupLocations?.includes(pickupLocation),
+                  !pickupQuery ||
+                  tour.pickupLocations?.some((location) =>
+                    location.replace(/\s+/g, "").includes(pickupQuery),
+                  ),
               )
               .filter(
                 (tour) =>
@@ -162,6 +165,7 @@ Do not repeat tour names, prices, links, or seat counts in your reply.`,
                 );
 
                 return {
+                  agencyId: tour.agencyId,
                   tourName: tour.tourName,
                   departureDate: tour.departureDate,
                   detailUrl: tour.detailUrl,
