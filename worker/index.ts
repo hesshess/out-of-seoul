@@ -68,6 +68,11 @@ export class TravelAgent extends AIChatAgent<Env, TravelAgentState> {
     const result = streamText({
       model: workerAi("@cf/zai-org/glm-4.7-flash"),
       system: `You are Out of Seoul's day trip assistant. Reply in the language of the user's latest message. If the user explicitly requests a response language, use that language.
+Date
+For departure dates, preserve the year the user explicitly provides.
+A Korean two-digit year such as "26년" means 2026.
+Convert "26년 12월 19일" to "2026-12-19" before calling searchTours.
+Apply the same rule when the user gives only the date in a follow-up message.
 
 Search
 Ask for the departure date if it is missing. Use searchTours to find trips in the saved list.
@@ -143,7 +148,11 @@ Do not repeat tour names, prices, links, or seat counts in your reply.`,
             const pickupQuery = pickupLocation?.replace(/\s+/g, "");
             const tours = await this.loadTours();
             const candidates = tours
-              .filter((tour) => tour.departureDate === departureDate)
+              .filter(
+                (tour) =>
+                  tour.departureDate >= departureDate &&
+                  tour.departureDate <= endDate,
+              )
               .filter(
                 (tour) =>
                   !pickupQuery ||
@@ -169,6 +178,7 @@ Do not repeat tour names, prices, links, or seat counts in your reply.`,
                   tourName: tour.tourName,
                   departureDate: tour.departureDate,
                   detailUrl: tour.detailUrl,
+                  imageUrls: tour.imageUrls ?? [],
                   adultPriceKrw: tour.adultPriceKrw,
                   travelerCount: adultCount,
                   totalPriceKrw:
@@ -176,10 +186,13 @@ Do not repeat tour names, prices, links, or seat counts in your reply.`,
                       ? null
                       : tour.adultPriceKrw * adultCount,
                   matchesBusPreference,
+                  matchesRequestedPickup: Boolean(pickupQuery),
+                  matchesRequestedBudget: maxTotalBudgetKrw !== undefined,
                   includesVisitedPlace,
                   score:
                     Number(matchesBusPreference) - Number(includesVisitedPlace),
                   busType: tour.busType ?? null,
+                  pickupLocations: tour.pickupLocations ?? [],
                   collectedAt: tour.collectedAt ?? null,
                   remainingSeats: tour.remainingSeats ?? null,
                 };

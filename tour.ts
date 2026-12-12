@@ -3,6 +3,7 @@ export type Tour = {
   tourName: string
   departureDate: string
   detailUrl: string
+  imageUrls?: string[]
   adultPriceKrw: number | null
   pickupLocations: string[] | null
   busType: string | null

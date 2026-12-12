@@ -34,7 +34,9 @@ function App() {
     const isKorean = locale === "ko";
     const formatPrice = (price: number | null) =>
       price == null
-        ? (isKorean ? "가격 미확인" : "Price unconfirmed")
+        ? isKorean
+          ? "가격 미확인"
+          : "Price unconfirmed"
         : isKorean
           ? `${price.toLocaleString("ko-KR")}원`
           : `₩${price.toLocaleString("en")}`;
@@ -66,16 +68,46 @@ function App() {
               >
                 <p className="text-xs font-medium text-zinc-500">
                   {tour.agencyId === "themecamp"
-                    ? (isKorean ? "테마캠프" : "ThemeCamp")
+                    ? isKorean
+                      ? "테마캠프"
+                      : "ThemeCamp"
                     : tour.agencyId === "toursketch"
-                      ? (isKorean ? "여행스케치" : "Travel Sketch")
-                      : (isKorean ? "여행사 미확인" : "Agency unconfirmed")}
+                      ? isKorean
+                        ? "여행스케치"
+                        : "Travel Sketch"
+                      : isKorean
+                        ? "여행사 미확인"
+                        : "Agency unconfirmed"}
                 </p>
                 <a href={tour.detailUrl} className="font-semibold underline">
                   {tour.tourName}
                 </a>
-                <p>{isKorean ? "출발일" : "Departure date"} {tour.departureDate}</p>
-                <p>{isKorean ? "성인 1인" : "Per adult"} {formatPrice(tour.adultPriceKrw)}</p>
+                {tour.agencyId !== "toursketch" &&
+                  tour.imageUrls?.length > 0 && (
+                    <div className="my-2 grid grid-cols-3 gap-2">
+                      {tour.imageUrls.slice(0, 3).map((imageUrl: string) => (
+                        <img
+                          key={imageUrl}
+                          src={imageUrl}
+                          referrerPolicy={
+                            tour.agencyId === "toursketch"
+                              ? "no-referrer"
+                              : undefined
+                          }
+                          alt=""
+                          loading="lazy"
+                          className="aspect-video w-full rounded object-cover"
+                        />
+                      ))}
+                    </div>
+                  )}
+                <p>
+                  {isKorean ? "출발일" : "Departure date"} {tour.departureDate}
+                </p>
+                <p>
+                  {isKorean ? "성인 1인" : "Per adult"}{" "}
+                  {formatPrice(tour.adultPriceKrw)}
+                </p>
                 <p>
                   {isKorean
                     ? `성인 ${tour.travelerCount}명 총액`
@@ -83,12 +115,69 @@ function App() {
                   {formatPrice(tour.totalPriceKrw)}
                 </p>
                 <p>
-                  {tour.collectedAt && tour.remainingSeats != null
-                    ? (isKorean
-                        ? `수집 당시 ${tour.remainingSeats}석`
-                        : `${tour.remainingSeats} ${tour.remainingSeats === 1 ? "seat" : "seats"} at time of collection`)
-                    : (isKorean ? "잔여 좌석 확인 필요" : "Seat availability unconfirmed")}
+                  {isKorean ? "버스 종류" : "Bus type"}{" "}
+                  {tour.busType === "리무진" && !isKorean
+                    ? "Limousine coach"
+                    : (tour.busType ?? (isKorean ? "미확인" : "Unconfirmed"))}
                 </p>
+                <p>
+                  {isKorean ? "탑승 장소" : "Pickup locations"}{" "}
+                  {tour.pickupLocations?.length
+                    ? tour.pickupLocations.join(", ")
+                    : isKorean
+                      ? "미확인"
+                      : "Unconfirmed"}
+                </p>
+                {(tour.matchesBusPreference ||
+                  tour.matchesRequestedPickup ||
+                  tour.matchesRequestedBudget) && (
+                  <ul className="mt-2 list-inside list-disc text-sm text-zinc-600">
+                    {tour.matchesBusPreference && (
+                      <li>
+                        {isKorean
+                          ? "선호하는 버스 종류와 일치"
+                          : "Matches your preferred bus type"}
+                      </li>
+                    )}
+                    {tour.matchesRequestedPickup && (
+                      <li>
+                        {isKorean
+                          ? "요청한 장소에서 탑승 가능"
+                          : "Matches your requested pickup location"}
+                      </li>
+                    )}
+                    {tour.matchesRequestedBudget && (
+                      <li>
+                        {isKorean
+                          ? "요청한 총예산 이내"
+                          : "Within your total budget"}
+                      </li>
+                    )}
+                  </ul>
+                )}
+                <p>
+                  {tour.collectedAt && tour.remainingSeats != null
+                    ? isKorean
+                      ? `수집 당시 ${tour.remainingSeats}석`
+                      : `${tour.remainingSeats} ${tour.remainingSeats === 1 ? "seat" : "seats"} at time of collection`
+                    : isKorean
+                      ? "잔여 좌석 확인 필요"
+                      : "Seat availability unconfirmed"}
+                </p>
+                {tour.collectedAt && (
+                  <p className="mt-1 text-xs text-zinc-500">
+                    {isKorean ? "정보 확인 시각" : "Data checked"}{" "}
+                    {new Date(tour.collectedAt).toLocaleString(
+                      isKorean ? "ko-KR" : "en",
+                      {
+                        timeZone: "Asia/Seoul",
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      },
+                    )}{" "}
+                    (KST)
+                  </p>
+                )}
               </li>
             ))}
           </ul>
@@ -275,9 +364,10 @@ function App() {
             const previousUserMessage = messages
               .slice(0, index)
               .findLast((item) => item.role === "user");
-            const userText = previousUserMessage?.parts
-              .flatMap((part) => (part.type === "text" ? [part.text] : []))
-              .join(" ") ?? "";
+            const userText =
+              previousUserMessage?.parts
+                .flatMap((part) => (part.type === "text" ? [part.text] : []))
+                .join(" ") ?? "";
             const locale = /[가-힣]/.test(userText) ? "ko" : "en";
             const isUser = message.role === "user";
             return (

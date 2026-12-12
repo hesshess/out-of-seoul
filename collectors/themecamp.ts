@@ -7,6 +7,7 @@ const tourSchema = z.object({
   tourName: z.string(),
   departureDate: z.iso.date(),
   detailUrl: z.url(),
+  imageUrls: z.array(z.url()).max(3),
   remainingSeats: z.number().int().nonnegative().nullable(),
   adultPriceKrw: z.number().int().nonnegative().nullable(),
   pickupLocations: z.array(z.string()).nullable(),
@@ -15,7 +16,10 @@ const tourSchema = z.object({
   mainProvince: z.string().nullable(),
   itinerary: z.string().nullable(),
 });
-export async function collectThemecamp(start: string, end = start): Promise<Tour[]> {
+export async function collectThemecamp(
+  start: string,
+  end = start,
+): Promise<Tour[]> {
   const requestedDate = z.iso.date().safeParse(start);
 
   if (!requestedDate.success) {
@@ -72,6 +76,21 @@ export async function collectThemecamp(start: string, end = start): Promise<Tour
       foundTourCount++;
       const detailUrl = new URL(href, page.url()).href;
       await detailPage.goto(detailUrl, { waitUntil: "domcontentloaded" });
+      const imageUrls = await detailPage
+        .locator(
+          '.slick-track .slick-slide:not(.slick-cloned) img[src^="/upload/image/goods/main/"]',
+        )
+        .evaluateAll((images) => {
+          const urls = images.map((image) => {
+            // 상대 경로를 카드에서 열 수 있는 전체 주소로 바꿔요.
+            const src = image.getAttribute("src") ?? "";
+            return new URL(src, document.baseURI).href;
+          });
+
+          return [...new Set(urls)].slice(0, 3);
+        });
+
+      console.log("테마캠프 상품 사진", imageUrls);
       const pickupCell = detailPage
         .locator("tr")
         .filter({ has: detailPage.getByText("승차장소", { exact: true }) })
@@ -133,6 +152,7 @@ export async function collectThemecamp(start: string, end = start): Promise<Tour
         tourName,
         departureDate: normalizedDate,
         detailUrl,
+        imageUrls,
         remainingSeats,
         adultPriceKrw,
         pickupLocations,

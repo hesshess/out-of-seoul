@@ -7,6 +7,7 @@ const tourSchema = z.object({
   tourName: z.string(),
   departureDate: z.iso.date(),
   detailUrl: z.url(),
+  imageUrls: z.array(z.url()).max(3),
   remainingSeats: z.number().int().nonnegative().nullable(),
   adultPriceKrw: z.number().int().nonnegative().nullable(),
   pickupLocations: z.array(z.string()).nullable(),
@@ -15,7 +16,10 @@ const tourSchema = z.object({
   mainProvince: z.string().nullable(),
   itinerary: z.string().nullable(),
 });
-export async function collectTravelSketch(start: string, end = start): Promise<Tour[]> {
+export async function collectTravelSketch(
+  start: string,
+  end = start,
+): Promise<Tour[]> {
   const requestedDate = z.iso.date().safeParse(start);
 
   if (!requestedDate.success) {
@@ -74,6 +78,19 @@ export async function collectTravelSketch(start: string, end = start): Promise<T
     for (const item of listItems) {
       try {
         await page.goto(item.detailUrl, { waitUntil: "domcontentloaded" });
+        // 상품 갤러리에서 사진 주소를 읽고 중복을 제거해요.
+        const imageUrls = await page
+          .locator('.img_info img[src*="public/goods/"]')
+          .evaluateAll((images) => {
+            const urls = images.map(
+              (image) =>
+                new URL(image.getAttribute("src") ?? "", document.baseURI).href,
+            );
+
+            return [...new Set(urls)].slice(0, 3);
+          });
+
+        console.log("여행스케치 상품 사진", item.detailUrl, imageUrls);
 
         // 상세 페이지에서 성인 가격을 읽어요.
         const priceText = await page.locator("span.adult").innerText({
@@ -91,6 +108,7 @@ export async function collectTravelSketch(start: string, end = start): Promise<T
         const result = tourSchema.safeParse({
           ...item,
           agencyId: "toursketch",
+          imageUrls,
           adultPriceKrw,
           pickupLocations: pickupText
             .split(",")
@@ -113,7 +131,11 @@ export async function collectTravelSketch(start: string, end = start): Promise<T
         });
       } catch (error) {
         // 한 상품의 상세 조회가 실패해도 다음 상품을 계속 읽어요.
-        console.warn("상세 조회 실패", item.detailUrl, error instanceof Error ? error.message : String(error));
+        console.warn(
+          "상세 조회 실패",
+          item.detailUrl,
+          error instanceof Error ? error.message : String(error),
+        );
       }
     }
 
