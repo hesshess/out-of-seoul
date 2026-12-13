@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import z from "zod";
-import type { Tour } from "../tour.ts";
+import type { Tour } from "../domain/tour.ts";
 import { collectThemecamp } from "./themecamp.ts";
 import { collectTravelSketch } from "./travel-sketch.ts";
 

@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import z from "zod";
-import type { Tour } from "../tour.ts";
+import type { Tour } from "../domain/tour.ts";
 
 const tourSchema = z.object({
   agencyId: z.string(),

@@ -4,10 +4,10 @@ import { convertToModelMessages, isLoopFinished, streamText, tool } from "ai";
 import { createWorkersAI } from "workers-ai-provider";
 import puppeteer, { type Page, type Browser } from "@cloudflare/puppeteer";
 import z from "zod";
-import type { Tour } from "../tour";
-import { type UserPreferences } from "../user-preferences";
+import type { Tour } from "../domain/tour";
+import { type UserPreferences } from "../domain/user-preferences";
 import { searchTourPlaces } from "./tour-api";
-import { hasVisitedPlace, type TravelHistory } from "../travel-history";
+import { hasVisitedPlace, type TravelHistory } from "../domain/travel-history";
 import { scoreTourFit } from "./jev";
 
 type TravelAgentState = UserPreferences & {

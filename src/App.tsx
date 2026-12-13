@@ -1,9 +1,17 @@
 import { useAgentChat } from "@cloudflare/ai-chat/react";
 import { useAgent } from "agents/react";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function App() {
+  const [selectedTour, setSelectedTour] = useState<{
+    tourName: string;
+    departureDate: string;
+    detailUrl: string;
+    travelerCount: number;
+    totalPriceKrw: number | null;
+  } | null>(null);
+
   const agent = useAgent({ agent: "TravelAgent" });
 
   const {
@@ -178,6 +186,30 @@ function App() {
                     (KST)
                   </p>
                 )}
+                <div className="mt-3 border-t border-zinc-200 pt-3">
+                  <button
+                    type="button"
+                    className="mb-2 block rounded bg-zinc-900 px-3 py-2 text-white"
+                    onClick={() => setSelectedTour(tour)}
+                  >
+                    {isKorean ? "이 상품 선택" : "Select this trip"}
+                  </button>
+                  <a
+                    href={tour.detailUrl}
+                    className="font-medium underline"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    {isKorean
+                      ? "여행사에서 예약 확인"
+                      : "Check booking on the agency site"}
+                  </a>
+                  <p className="mt-1 text-sm text-zinc-600">
+                    {isKorean
+                      ? "결제 방법은 여행사에서 확인해 주세요."
+                      : "Check payment options with the agency."}
+                  </p>
+                </div>
               </li>
             ))}
           </ul>
@@ -352,13 +384,14 @@ function App() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-6 pb-24">
-        <div className="flex-1 space-y-4">
+      <main className="grid w-full flex-1 items-start gap-4 px-4 pb-24 pt-6 lg:grid-cols-[16rem_minmax(0,1fr)_16rem] lg:px-0">
+        <div className="mx-auto w-full min-w-0 max-w-2xl space-y-4 lg:col-start-2 lg:row-start-1">
           {messages.length === 0 && (
             <div className="flex h-full min-h-[40vh] items-center justify-center text-sm text-zinc-400">
               Say something to get started.
             </div>
           )}
+
           {messages.map((message, index) => {
             // 각 답변 직전의 사용자 메시지로 카드 언어를 정해요.
             const previousUserMessage = messages
@@ -389,6 +422,31 @@ function App() {
           })}
           <div ref={chatEndRef} />
         </div>
+        {selectedTour && (
+          <aside
+            aria-label="선택한 상품"
+            className="rounded-lg border border-zinc-200 bg-white p-4 lg:sticky lg:top-28 lg:col-start-1 lg:row-start-1"
+          >
+            <p className="font-semibold">선택한 상품</p>
+            <p>{selectedTour.tourName}</p>
+            <p>출발일 {selectedTour.departureDate}</p>
+            <p>성인 {selectedTour.travelerCount}명</p>
+            <p>
+              총액{" "}
+              {selectedTour.totalPriceKrw == null
+                ? "미확인"
+                : `${selectedTour.totalPriceKrw.toLocaleString("ko-KR")}원`}
+            </p>
+            <a
+              href={selectedTour.detailUrl}
+              target="_blank"
+              rel="noopener"
+              className="mt-3 block rounded bg-zinc-900 px-3 py-2 text-center text-white"
+            >
+              여행사에서 예약 확인
+            </a>
+          </aside>
+        )}
       </main>
     </div>
   );
