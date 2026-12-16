@@ -43,6 +43,7 @@ export async function collectThemecamp(
     const page = await browser.newPage();
     await page.goto(searchUrl.toString(), {
       waitUntil: "domcontentloaded",
+      timeout: 15_000,
     });
     console.log(await page.title());
     const table = page.locator("table").filter({ hasText: "출발일" }).first();
@@ -75,7 +76,10 @@ export async function collectThemecamp(
       if (!href) continue;
       foundTourCount++;
       const detailUrl = new URL(href, page.url()).href;
-      await detailPage.goto(detailUrl, { waitUntil: "domcontentloaded" });
+      await detailPage.goto(detailUrl, {
+        waitUntil: "domcontentloaded",
+        timeout: 15_000,
+      });
       const imageUrls = await detailPage
         .locator(
           '.slick-track .slick-slide:not(.slick-cloned) img[src^="/upload/image/goods/main/"]',

@@ -231,6 +231,15 @@ function App() {
       ) {
         return null;
       }
+      if (part.type === "tool-searchTours" && part.state === "output-error") {
+        return (
+          <p key={i} role="alert" className="text-sm text-red-700">
+            {isKorean
+              ? "저장된 여행 일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
+              : "Couldn’t load saved trips. Please try again in a moment."}
+          </p>
+        );
+      }
       if (isToolUIPart(part)) {
         if ("approval" in part && part.state === "approval-requested") {
           return (

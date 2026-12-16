@@ -42,6 +42,7 @@ export async function collectTravelSketch(
     const page = await browser.newPage();
     await page.goto(searchUrl.toString(), {
       waitUntil: "domcontentloaded",
+      timeout: 15_000,
     });
     console.log(await page.title());
     const listItems = await page.locator("tr").evaluateAll((rows) => {
@@ -77,8 +78,10 @@ export async function collectTravelSketch(
     console.table(listItems);
     for (const item of listItems) {
       try {
-        await page.goto(item.detailUrl, { waitUntil: "domcontentloaded" });
-        // 상품 갤러리에서 사진 주소를 읽고 중복을 제거해요.
+        await page.goto(item.detailUrl, {
+          waitUntil: "domcontentloaded",
+          timeout: 15_000,
+        });
         const imageUrls = await page
           .locator('.img_info img[src*="public/goods/"]')
           .evaluateAll((images) => {

@@ -80,6 +80,9 @@ Search responses
 - If no results match, say no saved listings match the requested filters.
 - For PAST_DEPARTURE_DATE, ask for a new departure date. For INVALID_DATE_RANGE, ask for a corrected date range.
 - If the search fails, say the saved listings could not be searched. Describe seat counts as snapshots of collected data. Confirm current availability only when it has been checked live.
+- If the user gives one departure date, search that date only. Use a date range only when the user explicitly gives one.
+- If searchTours fails to load saved listings, tell the user to try again later and stop for this turn. Do not retry, call other tools, or ask for more search criteria after this error.
+- Call preference-setting tools only when the user explicitly asks to save or change a preference.
 
 Trip details
 - Use getTourDetails for questions about a selected trip. Answer using the returned information and say when a detail is unavailable.
@@ -405,7 +408,23 @@ Preferences and travel history
           },
         }),
       },
-      stopWhen: isLoopFinished(),
+      onFinish: ({ steps, totalUsage }) => {
+        console.log("[LLM usage]", {
+          steps: steps.length,
+          inputTokens: totalUsage.inputTokens,
+          outputTokens: totalUsage.outputTokens,
+        });
+      },
+      stopWhen: [
+        isLoopFinished(),
+        ({ steps }) =>
+          steps
+            .at(-1)
+            ?.content.some(
+              (part) =>
+                part.type === "tool-error" && part.toolName === "searchTours",
+            ) ?? false,
+      ],
     });
 
     return result.toUIMessageStreamResponse();
