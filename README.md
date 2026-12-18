@@ -1,32 +1,45 @@
 # Out of Seoul
 
-엄마가 서울에서 출발하는 당일 버스여행을 더 쉽게 찾을 수 있도록 만드는 AI 에이전트입니다.
+Out of Seoul is a chat-based day trip finder. Enter a departure date, pickup location, group size, and budget to compare trips from ThemeCamp and Travel Sketch. Select a trip to review the details and open the travel agency’s booking page.
 
-## 누구를 위한 에이전트인가요
+[Try the live demo](https://out-of-seoul.myclaw1.workers.dev/)
+[Watch the demo video](https://github.com/user-attachments/assets/a7acee7c-0431-438c-8917-f50ae50ae032)
 
-서울에서 출발하는 당일 버스여행을 즐기는 **저희 엄마**를 위해 만들고 있습니다. 여행 한 번을 고르려면 여러 여행사 사이트를 열어 출발일, 가격, 탑승 장소, 일정을 하나씩 확인해야 합니다.
+## Architecture
 
-Out of Seoul은 이 검색과 확인 과정을 대신합니다. 엄마가 채팅으로 “12월 12일에 출발하는 당일여행 찾아줘”라고 말하면 해당 날짜의 상품을 찾아주고, “이 여행은 어디서 타?”라고 물으면 탑승 장소와 일정을 보여줍니다.
+```mermaid
+flowchart TD
+    Sources["ThemeCamp and Travel Sketch"] --> Collectors["Playwright collectors"]
+    Collectors --> R2["Cloudflare R2 tour snapshot"]
+    R2 --> Search["Tour search tool"]
+    Chat["React chat UI"] --> Agent["Cloudflare Worker and AI agent"]
+    Agent --> Search
+    Search --> Agent
+    Agent --> Cards["Tour cards in React"]
+    Cards --> Booking["Travel agency booking page"]
+```
 
-## 지금 되는 것
+Playwright collectors gather and normalize day trip listings from two travel agencies. The refresh script uploads the combined JSON snapshot to Cloudflare R2.
 
-- **테마캠프 상품 수집.** 별도의 Playwright 데모 스크립트에서 여행사 사이트의 상품 정보를 수집하고, Zod로 데이터 형식을 검증합니다.
-- **채팅으로 상품 검색 및 상세 조회.** 에이전트는 미리 저장한 테마캠프 샘플 데이터에서 출발일로 상품을 찾고, 탑승 장소와 일정을 보여줍니다.
-- **여행 선호도 저장 및 조회.** 여행 인원, 선호 탑승 장소, 출발 요일, 버스 종류를 저장하고 다시 불러올 수 있습니다.
-- **과거 여행 기록 등록 및 조회.** TourAPI에서 일치하는 관광지를 찾으면 지역명과 관광지명을 정리하고 관광지 ID를 함께 저장합니다. 예를 들어 `강릉`, `경포대`는 `강릉시`, `강릉 경포대`로 저장됩니다.
+The agent turns a chat request into search filters for the saved listings. React displays matching trips as cards with prices, pickup locations, and links to the travel agencies. Travelers complete bookings on the agency’s website.
 
-## 아직 안 되는 것
+## Evaluation
 
-- **최신 상품과 잔여 좌석 확인.** 채팅 검색은 저장된 샘플 데이터를 사용합니다. 채팅 요청이 들어올 때 여행사 사이트에서 최신 정보를 가져오는 기능은 아직 연결하지 않았습니다.
-- **여러 여행사 통합 검색.** 현재 수집과 검색은 테마캠프 데이터로 테스트하고 있습니다.
-- **개인화 추천.** 선호도와 방문 기록을 저장하는 단계까지 구현했습니다. 다음 단계에서는 선호 탑승 장소와 맞는 상품을 우선 보여주고, 이미 다녀온 관광지가 포함된 상품은 추천 순위를 낮출 계획입니다.
+- Wrote 10 manual test cases covering date validation, budget limits, pickup filters, follow-up questions, and search failures.
+- Validated required fields and formats for 57 collected listings. Manually compared two listings with their original agency pages.
+- In the deployed app, a search for two adults departing from Seoul City Hall Station Exit 8 returned two trips within the KRW 59,800 budget. The first response took 5.0 seconds in that run.
+
+See [evaluation notes](./evals.md) for individual results and retests.
+
+## Limitations
+
+- Search results reflect the latest uploaded snapshot. Prices and seat counts may change after collection.
+- Travelers confirm availability and complete bookings on the travel agency’s website.
+- User testing and a timed comparison with direct agency searches are still pending.
+
+----------------------------------------------------
 
 
-
-
-
-
----------------------------------------------------
 # Out of Seoul
 
 *There's more to Korea.*
