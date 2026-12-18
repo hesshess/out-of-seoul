@@ -24,6 +24,39 @@ function App() {
   } = useAgentChat({ agent });
 
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const pendingResponse = useRef<{
+    startedAt: number;
+    messageIndex: number;
+  } | null>(null);
+  const [firstResponseMs, setFirstResponseMs] = useState<number | null>(null);
+  const [dateNotice, setDateNotice] = useState("");
+
+  useEffect(() => {
+    const pending = pendingResponse.current;
+    if (!pending) return;
+
+    // 전송 이후에 생긴 답변에서 첫 문장이나 검색 결과를 찾아요.
+    const hasResponse = messages
+      .slice(pending.messageIndex)
+      .some(
+        (message) =>
+          message.role === "assistant" &&
+          message.parts.some(
+            (part) =>
+              (part.type === "text" && part.text.trim().length > 0) ||
+              (part.type === "tool-searchTours" &&
+                (part.state === "output-error" ||
+                  (part.state === "output-available" &&
+                    Array.isArray(part.output) &&
+                    part.output.length > 0))),
+          ),
+      );
+
+    if (!hasResponse) return;
+
+    setFirstResponseMs(performance.now() - pending.startedAt);
+    pendingResponse.current = null;
+  }, [messages]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ block: "end" });
@@ -34,6 +67,36 @@ function App() {
     const formData = new FormData(e.currentTarget);
     const message = formData.get("input") as string;
     if (!message?.trim()) return;
+    setDateNotice("");
+
+    const date = message
+      .trim()
+      .match(
+        /^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일에?\s+[^0-9~～]+출발[^0-9~～]*당일여행[^0-9~～]*$/,
+      );
+
+    if (date) {
+      const [, year, month, day] = date;
+      const departureDate = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+      const todayInKorea = new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Asia/Seoul",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+
+      if (departureDate < todayInKorea) {
+        setDateNotice(
+          "요청하신 출발일은 이미 지났어요. 새로운 출발일을 입력해 주세요.",
+        );
+        return;
+      }
+    }
+    pendingResponse.current = {
+      startedAt: performance.now(),
+      messageIndex: messages.length,
+    };
+    setFirstResponseMs(null);
     sendMessage({ text: message });
     e.currentTarget.reset();
   };
@@ -55,6 +118,38 @@ function App() {
         Array.isArray(part.output) &&
         part.output.length > 0,
     );
+    for (const part of msg.parts) {
+      if (
+        hasTourResults ||
+        part.type !== "tool-searchTours" ||
+        part.state !== "output-available" ||
+        typeof part.output !== "object" ||
+        part.output === null ||
+        !("error" in part.output)
+      ) {
+        continue;
+      }
+
+      if (part.output.error === "PAST_DEPARTURE_DATE") {
+        return (
+          <p>
+            {isKorean
+              ? "요청하신 출발일은 이미 지났어요. 새로운 출발일을 알려주세요."
+              : "That departure date has already passed. Please choose a new date."}
+          </p>
+        );
+      }
+
+      if (part.output.error === "INVALID_DATE_RANGE") {
+        return (
+          <p>
+            {isKorean
+              ? "종료일은 시작일과 같거나 이후여야 해요. 날짜 범위를 다시 알려주세요."
+              : "The end date must be on or after the start date. Please enter a new date range."}
+          </p>
+        );
+      }
+    }
     return msg.parts.map((part, i) => {
       if (
         part.type === "tool-searchTours" &&
@@ -87,7 +182,12 @@ function App() {
                         ? "여행사 미확인"
                         : "Agency unconfirmed"}
                 </p>
-                <a href={tour.detailUrl} className="font-semibold underline">
+                <a
+                  href={tour.detailUrl}
+                  target="_blank"
+                  rel="noopener"
+                  className="font-semibold underline"
+                >
                   {tour.tourName}
                 </a>
                 {tour.agencyId !== "toursketch" &&
@@ -240,6 +340,18 @@ function App() {
           </p>
         );
       }
+      // 날짜 오류는 모델의 안내 문장으로 보여줘요.
+      if (
+        part.type === "tool-searchTours" &&
+        part.state === "output-available" &&
+        typeof part.output === "object" &&
+        part.output !== null &&
+        "error" in part.output &&
+        (part.output.error === "PAST_DEPARTURE_DATE" ||
+          part.output.error === "INVALID_DATE_RANGE")
+      ) {
+        return null;
+      }
       if (isToolUIPart(part)) {
         if ("approval" in part && part.state === "approval-requested") {
           return (
@@ -321,7 +433,22 @@ function App() {
       return null;
     });
   }
+  const isWaitingForReply =
+    (status === "submitted" || status === "streaming") &&
+    firstResponseMs === null;
 
+  const loadingContent = (
+    <span
+      role="status"
+      className="flex items-center gap-2 text-sm text-zinc-600"
+    >
+      <span
+        aria-hidden="true"
+        className="h-4 w-4 shrink-0 rounded-full border-2 border-zinc-300 border-t-zinc-700 motion-safe:animate-spin"
+      />
+      답변을 준비하고 있어요.
+    </span>
+  );
   return (
     <div className="flex min-h-screen flex-col bg-zinc-50 text-zinc-900">
       <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white">
@@ -329,21 +456,6 @@ function App() {
           <h1 className="shrink-0 text-sm font-semibold tracking-tight">
             🇰🇷 Out of Seoul
           </h1>
-
-          <form onSubmit={handleSubmit} className="flex flex-1 gap-2">
-            <input
-              name="input"
-              placeholder="Type a message..."
-              autoComplete="off"
-              className="flex-1 rounded-full border border-zinc-200 bg-zinc-50 px-4 py-2 text-sm outline-none transition focus:border-zinc-400 focus:bg-white"
-            />
-            <button
-              type="submit"
-              className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-700"
-            >
-              Send
-            </button>
-          </form>
           <button
             onClick={clearHistory}
             className="shrink-0 rounded-md px-2 py-1 text-xs text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
@@ -357,7 +469,7 @@ function App() {
           >
             Stop
           </button>
-          <span className="shrink-0 text-xs text-zinc-400">{status}</span>
+          <span className="shrink-0 text-xs text-zinc-500">{status}</span>
           <button
             type="button"
             onClick={async () => {
@@ -400,7 +512,6 @@ function App() {
               Say something to get started.
             </div>
           )}
-
           {messages.map((message, index) => {
             // 각 답변 직전의 사용자 메시지로 카드 언어를 정해요.
             const previousUserMessage = messages
@@ -424,12 +535,26 @@ function App() {
                       : "border border-zinc-200 bg-white text-zinc-900"
                   }`}
                 >
-                  {renderMessage(message, locale)}
+                  {!isUser && index === messages.length - 1 && isWaitingForReply
+                    ? loadingContent
+                    : renderMessage(message, locale)}
                 </div>
               </div>
             );
           })}
-          <div ref={chatEndRef} />
+          {isWaitingForReply && messages.at(-1)?.role === "user" && (
+            <div className="flex justify-start">
+              <div className="rounded-2xl border border-zinc-200 bg-white px-4 py-2.5">
+                {loadingContent}
+              </div>
+            </div>
+          )}
+          <p className="text-center text-sm text-zinc-600">
+            {firstResponseMs === null
+              ? "첫 응답 시간 미측정"
+              : `첫 응답 ${(firstResponseMs / 1000).toFixed(1)}초`}
+          </p>
+          <div ref={chatEndRef} className="scroll-mb-24" />
         </div>
         {selectedTour && (
           <aside
@@ -457,6 +582,33 @@ function App() {
           </aside>
         )}
       </main>
+      <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-200 bg-white px-4 py-3">
+        <form
+          onSubmit={handleSubmit}
+          className="mx-auto flex w-full max-w-2xl gap-2"
+        >
+          <input
+            name="input"
+            placeholder="Type a message..."
+            autoComplete="off"
+            className="min-w-0 flex-1 rounded-full border border-zinc-200 bg-zinc-50 px-4 py-2 text-sm"
+          />
+          <button
+            type="submit"
+            className="shrink-0 rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
+          >
+            Send
+          </button>
+        </form>
+        {dateNotice && (
+          <p
+            role="alert"
+            className="mx-auto mt-2 max-w-2xl text-sm text-red-700"
+          >
+            {dateNotice}
+          </p>
+        )}
+      </footer>
     </div>
   );
 }

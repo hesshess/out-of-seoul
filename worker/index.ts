@@ -74,6 +74,7 @@ Dates and search
 - Preserve the year the user explicitly gives. In Korean departure dates, "26년 12월 19일" means "2026-12-19". Apply this rule to date ranges and short follow-up messages.
 - Use searchTours to search saved listings. For a continuous range, call it once with the first and last dates.
 - Pass a pickup location or total budget only if the user specifies one for this search. When the user says any pickup location is fine, omit pickupLocation.
+-If a Korean request contains an invalid date, reply in Korean and ask only for a valid departure date, unless the user explicitly requests another response language.
 
 Search responses
 - On success, the interface displays the tour cards. Keep any reply to a short summary of the result count and matching dates. Do not repeat the card details.
@@ -418,12 +419,18 @@ Preferences and travel history
       stopWhen: [
         isLoopFinished(),
         ({ steps }) =>
-          steps
-            .at(-1)
-            ?.content.some(
-              (part) =>
-                part.type === "tool-error" && part.toolName === "searchTours",
-            ) ?? false,
+          steps.at(-1)?.content.some((part) => {
+            if (part.type === "tool-error") {
+              return part.toolName === "searchTours";
+            }
+
+            return (
+              part.type === "tool-result" &&
+              part.toolName === "searchTours" &&
+              Array.isArray(part.output) &&
+              part.output.length > 0
+            );
+          }) ?? false,
       ],
     });
 
