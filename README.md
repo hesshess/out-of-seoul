@@ -3,7 +3,7 @@
 Out of Seoul is a chat-based day trip finder. Enter a departure date, pickup location, group size, and budget to compare trips from ThemeCamp and Travel Sketch. Select a trip to review the details and open the travel agency’s booking page.
 
 [Try the live demo](https://out-of-seoul.myclaw1.workers.dev/)
-[Watch the demo video](https://github.com/user-attachments/assets/a7acee7c-0431-438c-8917-f50ae50ae032)
+<img width="800" height="556" alt="Out of Seoul search demo" src="https://github.com/user-attachments/assets/ce8bdc9f-6cb1-4318-bd20-294585e1e9ca" />
 
 ## Architecture
 
