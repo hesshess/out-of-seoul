@@ -63,6 +63,16 @@ export class TravelAgent extends AIChatAgent<Env, TravelAgentState> {
   }
 
   async onChatMessage() {
+    // 모델 호출 전에 데모의 채팅 요청 횟수를 확인해요.
+    const { success } = await this.env.CHAT_RATE_LIMITER.limit({
+      key: "out-of-seoul-demo",
+    });
+
+    if (!success) {
+      return new Response("Too many requests. Please try again in a minute.", {
+        status: 429,
+      });
+    }
     const workerAi = createWorkersAI({ binding: this.env.AI });
 
     const result = streamText({
